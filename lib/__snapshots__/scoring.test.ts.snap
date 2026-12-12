@@ -5,15 +5,17 @@ exports[`scoreSpeciesDay (golden snapshot) > matches the exact-genus-match, non-
   "date": "2026-09-10",
   "factors": {
     "days_since_rain": 2,
-    "moisture": 0.77,
-    "prevalence": 1.08,
-    "rain_timing": 0.63,
+    "frost": 1,
+    "fruiting": 0.79,
+    "moisture": 0.8,
+    "prevalence": 1,
+    "rain_timing": 0.99,
     "season": 1,
     "temp": 1,
     "terrain": 1,
     "urban": 1,
   },
-  "probability_pct": 86,
+  "probability_pct": 79,
 }
 `;
 
@@ -22,15 +24,17 @@ exports[`scoreSpeciesDay (golden snapshot) > matches the unknown-forest-type cas
   "date": "2026-09-10",
   "factors": {
     "days_since_rain": 2,
-    "moisture": 0.77,
-    "prevalence": 1.08,
-    "rain_timing": 0.63,
+    "frost": 1,
+    "fruiting": 0.79,
+    "moisture": 0.8,
+    "prevalence": 1,
+    "rain_timing": 0.99,
     "season": 1,
     "temp": 1,
-    "terrain": 0.5,
+    "terrain": 0.89,
     "urban": 1,
   },
-  "probability_pct": 43,
+  "probability_pct": 70,
 }
 `;
 
@@ -39,16 +43,18 @@ exports[`scoreSpeciesDay (golden snapshot) > matches the urban-penalty case 1`] 
   "date": "2026-09-10",
   "factors": {
     "days_since_rain": 2,
-    "moisture": 0.77,
-    "prevalence": 1.08,
-    "rain_timing": 0.63,
+    "frost": 1,
+    "fruiting": 0.79,
+    "moisture": 0.8,
+    "prevalence": 1,
+    "rain_timing": 0.99,
     "season": 1,
     "temp": 1,
     "terrain": 1,
     "urban": 0.15,
   },
-  "probability_pct": 13,
+  "probability_pct": 12,
 }
 `;
 
-exports[`scoreSpeciesDay (golden snapshot) > matches the weather-only potential used by the map grid 1`] = `80`;
+exports[`scoreSpeciesDay (golden snapshot) > matches the weather-only potential used by the map grid 1`] = `79`;

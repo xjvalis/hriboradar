@@ -6,6 +6,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { API_BASE } from "./api";
+import { track, trackMeta } from "./analytics";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -166,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     );
     if (error) return { error: translateAuthError(error.message) };
+    track("signup_completed", { method: "email" });
+    trackMeta("CompleteRegistration");
     // signUp() succeeds (no error) even when email confirmation is
     // required - it just doesn't hand back a session yet. Without this
     // check, a real success looks identical to a silent no-op.

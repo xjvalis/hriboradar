@@ -2,8 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { fetchWeather } from "../../lib/weather";
 import { fetchTerrain } from "../../lib/terrain";
-import { scoreSpeciesDay, type Species } from "../../lib/scoring";
-import { overallScore } from "../../lib/grid";
+import { locationIndex, scoreSpeciesDay, type Species } from "../../lib/scoring";
 import { sendEmail, watchdogEmail } from "../../lib/email";
 import { sendPushNotifications } from "../../lib/push";
 import { runDailyReport } from "../../lib/dailyReport";
@@ -124,7 +123,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       } else {
         const scores: Record<string, number> = {};
         for (const sp of species) scores[sp.id] = scoreSpeciesDay(days, todayIndex, sp, terrain).probability_pct;
-        score = overallScore(scores);
+        score = locationIndex(days, todayIndex, species, terrain);
         const topId = Object.entries(scores).sort((a, b) => b[1] - a[1])[0]?.[0];
         topSpeciesName = species.find((s) => s.id === topId)?.name_cz ?? null;
       }

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { useAuth } from "./AuthContext";
+import { track, trackMeta } from "./analytics";
 // Type-only import - erased at compile time, so it can't trigger the same
 // native-module-not-linked crash the guarded require() below protects
 // against. Just gives applyCustomerInfo below a real shape instead of a
@@ -325,14 +326,26 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           const pkgs = offerings.current?.availablePackages ?? [];
           const pkg = findPackage(pkgs, period);
           if (!pkg) return { error: "Tahle varianta předplatného momentálně není k dispozici." };
+          track("purchase_started", { period });
           const { customerInfo } = await RNPurchases.purchasePackage(pkg);
           const entitlement = extractEntitlement(customerInfo);
           setIsPremium(!!entitlement);
           setActiveEntitlement(entitlement);
+          if (entitlement) {
+            const hasTrial = !!pkg.product.introPrice && pkg.product.introPrice.price === 0;
+            track("purchase_completed", { period, trial: hasTrial, price: pkg.product.price, currency: pkg.product.currencyCode });
+            // A trial start is not revenue yet - Meta wants StartTrial then,
+            // Subscribe (with value) for a paid start.
+            trackMeta(hasTrial ? "StartTrial" : "Subscribe", { amount: hasTrial ? 0 : pkg.product.price, currency: pkg.product.currencyCode });
+          }
           return { error: null };
         } catch (e: unknown) {
           const err = e as { userCancelled?: boolean };
-          if (err.userCancelled) return { error: null };
+          if (err.userCancelled) {
+            track("purchase_cancelled", { period });
+            return { error: null };
+          }
+          track("purchase_failed", { period });
           return { error: friendlyPurchaseError(e) };
         }
       },

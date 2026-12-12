@@ -3,7 +3,7 @@ import { Card } from "./Card";
 import { ProbabilityGauge } from "./ProbabilityGauge";
 import { palette, scoreColor, scoreLabel, space, type } from "../theme";
 
-export function IndexCard({ value, explanation }: { value: number; explanation: string }) {
+export function IndexCard({ value, explanation, noForest = false }: { value: number; explanation: string; noForest?: boolean }) {
   const color = scoreColor(value);
 
   return (
@@ -11,7 +11,7 @@ export function IndexCard({ value, explanation }: { value: number; explanation: 
       <ProbabilityGauge value={value} color={color} />
       <View style={styles.text}>
         <Text style={styles.eyebrow}>Houbový index</Text>
-        <Text style={[styles.status, { color }]}>{scoreLabel(value)}</Text>
+        <Text style={[styles.status, { color }]}>{scoreLabel(value, noForest)}</Text>
         <Text style={styles.explanation}>{explanation}</Text>
       </View>
     </Card>

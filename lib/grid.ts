@@ -1,5 +1,5 @@
 import { fetchWeather } from "./weather";
-import { weatherPotential, type Species } from "./scoring";
+import { abundanceFactor, weatherIndex, weatherPotential, type Species } from "./scoring";
 import { buildGridPoints, GRID_SPACING_M } from "./gridPoints";
 import speciesData from "../api/data/species.json";
 
@@ -20,58 +20,17 @@ export interface GridPointResult {
 export interface GridData {
   generated_at: string;
   gridSpacingM: number;
-  speciesList: { id: string; name_cz: string; host_trees: string[] }[];
+  speciesList: { id: string; name_cz: string; host_trees: string[]; abundance: number; outside_forest: number }[];
   points: GridPointResult[];
 }
 
-// "Overall" is deliberately not max(species) and not mean(all 15 species):
-// max would make it identical to "the best species today" (the whole point
-// of the two map modes is that those are different questions); a flat mean
-// gets diluted into near-invisibility by the dozen species that are always
-// a bad fit for a given spot's terrain. A weighted average of the best few
-// species is a reasonable proxy for "general favorability" without either
-// problem. NOTE: this ranks by weather-only potential (terrain isn't known
-// yet at this stage, see the module comment below) - the client applies
-// each real forest polygon's own exact terrain after interpolating these
-// weather scores, and re-derives "overall" from the terrain-adjusted
-// per-species numbers at that point (see leafletHtml.ts's overallAccessor).
-const OVERALL_WEIGHTS = [0.5, 0.3, 0.2];
-
-// Species with no host tree (bedla vysoká, václavka obecná, čirůvka
-// fialová, smrž obecný) never get gated by terrainMatchFactor - they score
-// on weather/season alone, so on a day with decent rain they land near the
-// top of literally every location's ranking regardless of what's actually
-// growing there. Left unchecked, "overall" (the map's default "Všechny
-// houby" mode) ends up mostly reporting on this one handful of
-// always-easy species rather than genuinely reflecting the forest at that
-// spot - found 2026-09-01 comparing against ČHMI's map, which only scores
-// mykorhizní species and reads noticeably more conservative on the same
-// days. MAX_UNGATED_IN_TOP keeps one of them eligible (still real,
-// genuinely useful information) without letting them crowd out every
-// terrain-dependent species in the blend.
-const UNGATED_SPECIES_IDS = new Set(
-  (speciesData.species as Species[]).filter((s) => s.host_trees.length === 0).map((s) => s.id)
-);
-const MAX_UNGATED_IN_TOP = 1;
-
-// Exported for api/cron/watchdog.ts, which needs the exact same "overall"
-// definition when a saved location's watchdog isn't scoped to one species -
-// duplicating this formula there would drift the moment one changed.
+// Per-point "overall": the houbový index from weather alone (habitat
+// assumed present for every species, since terrain isn't known at a sparse
+// grid point). See lib/scoring.ts's indexFromParts for the definition. The
+// map re-derives it per forest polygon once that polygon's own habitat is
+// applied (leafletHtml.ts's scoreForPolygon).
 export function overallScore(scores: Record<string, number>): number {
-  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
-  const top: number[] = [];
-  let ungatedUsed = 0;
-  for (const [id, v] of sorted) {
-    if (top.length >= OVERALL_WEIGHTS.length) break;
-    if (UNGATED_SPECIES_IDS.has(id)) {
-      if (ungatedUsed >= MAX_UNGATED_IN_TOP) continue;
-      ungatedUsed++;
-    }
-    top.push(v);
-  }
-  const weighted = top.reduce((sum, v, i) => sum + v * OVERALL_WEIGHTS[i], 0);
-  const weightUsed = OVERALL_WEIGHTS.slice(0, top.length).reduce((a, b) => a + b, 0);
-  return weightUsed > 0 ? Math.round(weighted / weightUsed) : 0;
+  return weatherIndex(scores, speciesData.species as Species[]);
 }
 
 // Deliberately weather-only, no terrain lookup at all - these points are
@@ -126,7 +85,13 @@ export async function computeGrid(): Promise<GridData> {
   return {
     generated_at: new Date().toISOString(),
     gridSpacingM: GRID_SPACING_M,
-    speciesList: species.map((sp) => ({ id: sp.id, name_cz: sp.name_cz, host_trees: sp.host_trees })),
+    speciesList: species.map((sp) => ({
+      id: sp.id,
+      name_cz: sp.name_cz,
+      host_trees: sp.host_trees,
+      abundance: abundanceFactor(sp),
+      outside_forest: sp.outside_forest ?? 0,
+    })),
     points: results.filter((r): r is GridPointResult => !!r),
   };
 }

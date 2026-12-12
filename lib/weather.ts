@@ -48,6 +48,10 @@ export interface DayWeather {
   date: string; // YYYY-MM-DD
   precipMm: number;
   tempAvgC: number;
+  // Daily minimum, for frost detection (lib/scoring.ts's frostFactor).
+  // Optional because hriboradar_weather_grid rows written before this
+  // field existed don't have it - scoring falls back to an estimate.
+  tempMinC?: number;
   soilMoisturePct: number; // volumetric water content 0-9cm depth, as %
   antecedentWaterMm: number; // 30-day decay-weighted (precip - ET0) sum, see ANTECEDENT_DECAY
   isForecast: boolean;
@@ -199,6 +203,7 @@ export async function fetchWeatherUncached(lat: number, lon: number): Promise<Da
       precipMm: data.daily.precipitation_sum[i] ?? 0,
       tempAvgC:
         (data.daily.temperature_2m_max[i] + data.daily.temperature_2m_min[i]) / 2,
+      tempMinC: data.daily.temperature_2m_min[i],
       antecedentWaterMm: antecedentWaterAt(i),
       soilMoisturePct: Math.round(soilAvg * 1000) / 10, // m3/m3 -> %
       isForecast: date > todayStr,

@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { palette, radius, space, ts, type } from "../theme";
@@ -6,9 +6,17 @@ import { PageHeader } from "./PageHeader";
 import { PaperBackground } from "./PaperBackground";
 import { useAboutScreen } from "../AboutScreenContext";
 
+// Data licences that require attribution (Open-Meteo: CC BY 4.0,
+// OpenStreetMap: ODbL) plus GBIF, whose finds the model is fitted on.
+const DATA_SOURCES: { name: string; note: string; url: string }[] = [
+  { name: "Open-Meteo", note: "počasí a vlhkost půdy, CC BY 4.0", url: "https://open-meteo.com" },
+  { name: "OpenStreetMap", note: "lesy a dřeviny, © přispěvatelé OpenStreetMap, ODbL", url: "https://www.openstreetmap.org/copyright" },
+  { name: "GBIF", note: "nálezy hub, podle kterých je model naladěný", url: "https://www.gbif.org" },
+];
+
 const FACTORS = [
   "Meteorologická předpověď a historie počasí - teplota, srážky, vlhkost půdy, dny od posledního deště",
-  "Polygony skutečných lesů celé ČR - ne hrubá mřížka, ale přesné tvary lesních ploch",
+  "Přesné tvary skutečných lesních ploch v celé ČR, ne hrubá mřížka",
   "Druhové složení lesa - jaké stromy tam rostou, protože spousta hub roste jen u určitých druhů",
   "Sezónní data - kdy který druh houby reálně roste",
   "Dlouhodobá vodní bilance - jestli krajina v posledních týdnech spíš vysychala, nebo měla dost vláhy",
@@ -33,17 +41,15 @@ export function AboutScreen() {
 
             <View style={styles.padded}>
               <Text style={styles.paragraph}>
-                Hřiboradar slouží jako pomocník pro houbaře všech úrovní. Zkušený houbař si může
-                naplánovat vlastní tour po místech, kde má největší šanci najít vzácné druhy. Rodina
-                zase víkendový výlet do lesa, kde je větší šance, že košík nezůstane prázdný. A
-                začínající houbař může díky Hřiboradaru nejen vyrazit na své první hříbky, ale
-                postupně se naučit sbírat i další druhy a dozvídat se o nich něco nového.
+                Hřiboradar pomáhá houbařům všech úrovní. Zkušený houbař si s ním naplánuje trasu po
+                místech, kde je největší šance najít vzácné druhy. Rodina zjistí, kam na víkendový
+                výlet, aby košík nezůstal prázdný. Začátečník vyrazí na první hříbky a postupně se
+                naučí poznávat další druhy.
               </Text>
 
               <Text style={styles.heading}>Jak to počítáme?</Text>
               <Text style={styles.paragraph}>
-                Houbový index nestaví na dojmech - táhneme reálná data z několika datasetů najednou
-                a skládáme je dohromady:
+                Houbový index se počítá z reálných dat z několika zdrojů:
               </Text>
               <View style={styles.list}>
                 {FACTORS.map((f) => (
@@ -54,19 +60,26 @@ export function AboutScreen() {
                 ))}
               </View>
               <Text style={styles.paragraph}>
-                Tohle všechno appka pro každé místo a každý druh zkombinuje do jednoho čísla od 0 do
-                100.
+                Z toho appka pro každé místo a každý druh spočítá jedno číslo od 0 do 100.
               </Text>
 
               <Text style={styles.heading}>Jak přesný je houbový index?</Text>
               <Text style={styles.paragraph}>
-                Je to solidní, propracovaný model, ne odhad od oka - a s reálnými daty se navíc
-                postupně zpřesňuje. Přesto žádná houba neroste podle vzorečku na 100 %: počasí je
-                nevyzpytatelné a les taky. Čím víc faktorů sedí, tím vyšší index appka ukáže, ale
-                vysoké číslo není záruka, že se domů vrátíte s plným košíkem - je to spolehlivý
-                základ pro to, kam a kdy se vyplatí vyrazit. A pak už začíná to nejlepší - samotné
-                hledání.
+                Index vychází z reálných dat. Žádná houba ale neroste podle
+                vzorečku na 100 %: počasí je nevyzpytatelné a les taky. Čím víc faktorů sedí, tím
+                vyšší index appka ukáže, jenže ani vysoké číslo nezaručí plný košík. Ukazuje, kam a
+                kdy se vyplatí vyrazit. Hledání je pak na vás.
               </Text>
+
+              <Text style={styles.heading}>Zdroje a autoři</Text>
+                            {DATA_SOURCES.map((d) => (
+                <Pressable key={d.name} onPress={() => Linking.openURL(d.url)} accessibilityRole="link">
+                  <Text style={styles.credit}>
+                    <Text style={styles.creditName}>{d.name}</Text> - {d.note}
+                  </Text>
+                </Pressable>
+              ))}
+              <Text style={styles.credit}>Autory fotografií hub najdete v detailu každého druhu.</Text>
             </View>
           </PaperBackground>
         </ScrollView>
@@ -94,4 +107,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   listText: { ...type.body, color: palette.inkSoft, flex: 1 },
+  credit: { ...type.bodySmall, color: palette.inkSoft, marginTop: space.xs },
+  creditName: { color: palette.ink },
 });

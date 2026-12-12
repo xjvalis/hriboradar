@@ -68,7 +68,14 @@
       ],
       "@sentry/react-native",
       "./plugins/withMinPodDeploymentTarget",
-      "./plugins/withSceneDelegate"
+      "./plugins/withSceneDelegate",
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Hřiboradar používá anonymní identifikátor zařízení, aby šlo měřit, které reklamy přivedly nové uživatele. Nikdy tím nesledujeme, co děláte v jiných aplikacích."
+        }
+      ],
+      "expo-localization"
     ],
     "extra": {
       "eas": {

@@ -41,6 +41,10 @@ export interface SpeciesRef {
   id: string;
   name_cz: string;
   host_trees: string[];
+  // Model 2.0 (lib/scoring.ts): relative abundance and habitat factor
+  // outside forest. Optional so an older /api/grid response still renders.
+  abundance?: number;
+  outside_forest?: number;
 }
 
 export type MapMode = { type: "overall" } | { type: "species"; id: string };
@@ -269,6 +273,9 @@ export function buildGridMapHtml(opts: {
   const speciesHostTreesJs = JSON.stringify(
     Object.fromEntries(speciesList.map((sp) => [sp.id, sp.host_trees]))
   );
+  const speciesAbundanceJs = JSON.stringify(
+    Object.fromEntries(speciesList.map((sp) => [sp.id, sp.abundance ?? 1]))
+  );
   const initialModeJs = JSON.stringify(initialMode);
   const initialViewJs = JSON.stringify(initialView ?? null);
   const apiBaseJs = JSON.stringify(apiBase);
@@ -496,6 +503,7 @@ export function buildGridMapHtml(opts: {
       var gridPoints = ${pointsJs};
       var speciesNames = ${speciesNamesJs};
       var speciesHostTrees = ${speciesHostTreesJs};
+      var speciesAbundance = ${speciesAbundanceJs};
       var API_BASE = ${apiBaseJs};
 
       // Must stay >= the score where OVERALL_STOPS/SPECIES_STOPS first
@@ -748,11 +756,17 @@ export function buildGridMapHtml(opts: {
         return null;
       }
 
-      // Exact JS port of lib/terrain.ts's terrainMatchFactor - hasForestNearby
-      // is implicitly true here (terrain always comes from a real mapped
-      // forest polygon's own centroid, see api/forest.ts), so that branch is
-      // dropped; everything else (exact genus match / leaf-type-only match /
-      // forest-present-but-unknown-type / wrong-type-entirely) is identical.
+      // Exact JS port of lib/terrain.ts's terrainMatchFactor (model 2.0) -
+      // hasForestNearby is implicitly true here (terrain always comes from
+      // a real mapped forest polygon's own centroid, see api/forest.ts), so
+      // species without host trees always get 1 and the outside-forest
+      // branch is dropped.
+      var GENUS_PRESENCE = {
+        unknown: { 'smrk': 0.75, 'borovice': 0.55, 'jedle': 0.15, 'buk': 0.4, 'dub': 0.4, 'habr': 0.25, 'bříza': 0.5, 'topol osika': 0.25 },
+        'jehličnatý': { 'smrk': 0.95, 'borovice': 0.7, 'jedle': 0.2, 'buk': 0.15, 'dub': 0.15, 'habr': 0.05, 'bříza': 0.3, 'topol osika': 0.1 },
+        'listnatý': { 'smrk': 0.15, 'borovice': 0.1, 'jedle': 0.03, 'buk': 0.6, 'dub': 0.6, 'habr': 0.4, 'bříza': 0.6, 'topol osika': 0.3 },
+        'smíšený': { 'smrk': 0.8, 'borovice': 0.6, 'jedle': 0.2, 'buk': 0.5, 'dub': 0.5, 'habr': 0.3, 'bříza': 0.55, 'topol osika': 0.25 }
+      };
       function terrainMatchFactor(hostTrees, terrain) {
         if (hostTrees.length === 0) return 1;
         if (terrain.treeGenera.length > 0) {
@@ -761,11 +775,13 @@ export function buildGridMapHtml(opts: {
           }
           return 0.1;
         }
-        var expected = forestTypeFromGenera(hostTrees);
-        if (!expected || !terrain.dominantType) return 0.5;
-        if (expected === terrain.dominantType) return 0.85;
-        if (expected === 'smíšený' || terrain.dominantType === 'smíšený') return 0.7;
-        return 0.15;
+        var priors = GENUS_PRESENCE[terrain.dominantType || 'unknown'] || GENUS_PRESENCE.unknown;
+        var pNone = 1;
+        for (var j = 0; j < hostTrees.length; j++) {
+          var p = priors[hostTrees[j]];
+          pNone *= 1 - (p == null ? 0.1 : p);
+        }
+        return 1 - pNone;
       }
 
       // One pass over the sparse weather grid (unchanged IDW mechanism),
@@ -800,45 +816,28 @@ export function buildGridMapHtml(opts: {
         return out;
       }
 
-      var OVERALL_WEIGHTS = [0.5, 0.3, 0.2]; // must match lib/grid.ts's OVERALL_WEIGHTS
-      var MAX_UNGATED_IN_TOP = 1; // must match lib/grid.ts's MAX_UNGATED_IN_TOP
-
-      // Combines interpolated (smooth, weather-only) potential with this
-      // exact polygon's own precise terrain - the fix for hotspots/fills
-      // that used to glow based on forest several km away (see lib/grid.ts's
-      // module comment). "Overall" is re-derived AFTER terrain is applied,
-      // not reused from the sparse grid's own weather-only overall field,
-      // since which species dominate can change once terrain gates them.
+      // Same definitions as lib/scoring.ts (model 2.0): a species' chance is
+      // abundance x habitat x fruiting x urban; "overall" is the houbový
+      // index, the abundance- and habitat-weighted mean of fruiting, times
+      // the urban penalty. weatherBySpecies holds interpolated fruiting
+      // potential (0-100) per species.
       function scoreForPolygon(mode, weatherBySpecies, terrain) {
         var urban = terrain.isUrban ? URBAN_PENALTY : 1;
         if (mode.type === 'species') {
           var hostTrees = speciesHostTrees[mode.id] || [];
           var tm = terrainMatchFactor(hostTrees, terrain);
-          return Math.round((weatherBySpecies[mode.id] || 0) * tm * urban);
+          var ab = speciesAbundance[mode.id] == null ? 1 : speciesAbundance[mode.id];
+          return Math.round((weatherBySpecies[mode.id] || 0) * ab * tm * urban);
         }
-        var perSpecies = [];
+        var num = 0, den = 0;
         for (var s = 0; s < SPECIES_IDS.length; s++) {
           var id = SPECIES_IDS[s];
-          var tm2 = terrainMatchFactor(speciesHostTrees[id] || [], terrain);
-          perSpecies.push({ id: id, ungated: (speciesHostTrees[id] || []).length === 0, v: weatherBySpecies[id] * tm2 * urban });
+          var a = speciesAbundance[id] == null ? 1 : speciesAbundance[id];
+          var w = a * terrainMatchFactor(speciesHostTrees[id] || [], terrain);
+          num += w * (weatherBySpecies[id] || 0);
+          den += w;
         }
-        perSpecies.sort(function (a, b) { return b.v - a.v; });
-        // See lib/grid.ts's UNGATED_SPECIES_IDS comment - a species with no
-        // host tree (bedla, václavka...) is never gated by terrain, so
-        // without this cap it crowds out every terrain-dependent species
-        // near the top on any decently-wet day.
-        var top = [], ungatedUsed = 0;
-        for (var p = 0; p < perSpecies.length && top.length < OVERALL_WEIGHTS.length; p++) {
-          var entry = perSpecies[p];
-          if (entry.ungated) {
-            if (ungatedUsed >= MAX_UNGATED_IN_TOP) continue;
-            ungatedUsed++;
-          }
-          top.push(entry.v);
-        }
-        var weighted = 0, weightUsed = 0;
-        for (var i = 0; i < top.length; i++) { weighted += top[i] * OVERALL_WEIGHTS[i]; weightUsed += OVERALL_WEIGHTS[i]; }
-        return weightUsed > 0 ? Math.round(weighted / weightUsed) : 0;
+        return den > 0 ? Math.round((num / den) * urban) : 0;
       }
 
       // Raw score per forest polygon (not per pixel), computed ONCE per

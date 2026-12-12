@@ -222,34 +222,56 @@ export function expectedForestType(hostTrees: string[]): DominantForestType {
   return forestTypeFromGenera(hostTrees);
 }
 
+// Probability that at least one tree of a given genus grows within the
+// ~750m neighbourhood fetchTerrain() looks at, when the forest's own
+// composition isn't on record (~92% of Czech OSM forest polygons). Rough
+// priors from ÚHÚL's national species composition (spruce ~half of all
+// forest, pine ~a sixth, beech/oak under a tenth each, birch common at
+// edges and clearings), raised from area SHARE to neighbourhood PRESENCE -
+// a 750m window usually spans several stands. Conditioned on the leaf type
+// when OSM has that much. These replace the old flat 0.5 "forest, type
+// unknown" value, which penalised every mycorrhizal species equally (a
+// spruce associate like hřib smrkový is near-certain to find a host in an
+// unknown Czech forest, an aspen associate isn't) and never touched the
+// saprotrophs at all - the root of those always ranking on top.
+const GENUS_PRESENCE: Record<"unknown" | "jehličnatý" | "listnatý" | "smíšený", Record<string, number>> = {
+  unknown: { smrk: 0.75, borovice: 0.55, jedle: 0.15, buk: 0.4, dub: 0.4, habr: 0.25, "bříza": 0.5, "topol osika": 0.25 },
+  "jehličnatý": { smrk: 0.95, borovice: 0.7, jedle: 0.2, buk: 0.15, dub: 0.15, habr: 0.05, "bříza": 0.3, "topol osika": 0.1 },
+  "listnatý": { smrk: 0.15, borovice: 0.1, jedle: 0.03, buk: 0.6, dub: 0.6, habr: 0.4, "bříza": 0.6, "topol osika": 0.3 },
+  "smíšený": { smrk: 0.8, borovice: 0.6, jedle: 0.2, buk: 0.5, dub: 0.5, habr: 0.3, "bříza": 0.55, "topol osika": 0.25 },
+};
+
+function hostPresence(hostTrees: string[], leafType: DominantForestType): number {
+  const priors = GENUS_PRESENCE[leafType ?? "unknown"];
+  let pNone = 1;
+  for (const t of hostTrees) pNone *= 1 - (priors[t] ?? 0.1);
+  return 1 - pNone;
+}
+
 /**
- * How well a species' host trees match what's actually growing nearby.
- * Exact ÚHÚL-derived genus match (when available) scores highest; a
- * leaf-type-only match is treated as weaker evidence.
+ * How likely the species' habitat exists here, 0-1.
+ *
+ * - Mycorrhizal (host_trees non-empty): needs a forest, and one of its host
+ *   genera in it. Exact ÚHÚL genus data decides outright; otherwise the
+ *   chance a host grows nearby (hostPresence above).
+ * - Saprotrophic/parasitic (host_trees empty): grows in forest without
+ *   caring which; outside forest only as well as its own `outsideForest`
+ *   says (bedla on meadows yes, václavka on stumps hardly).
  */
 export function terrainMatchFactor(
   hostTrees: string[],
-  terrain: TerrainInfo
+  terrain: TerrainInfo,
+  outsideForest = 0
 ): number {
-  if (hostTrees.length === 0) return 1; // saprotrof/parazit - not tree-bound
-  // Used to be a small 0.05 residual instead of a hard 0, hedging against
-  // the old live Overpass 1.5km-radius search producing false negatives.
-  // The static 250m grid (with its own small neighborhood check, see
-  // NEIGHBOR_RADIUS_CELLS above) is precise and reliable enough that
-  // "no forest nearby" can mean exactly that now - a mycorrhizal species
-  // genuinely has ~0% chance in the middle of a city block.
+  if (hostTrees.length === 0) return terrain.hasForestNearby ? 1 : outsideForest;
   if (!terrain.hasForestNearby) return 0;
 
   if (terrain.treeGenera.length > 0) {
     const exactGenusMatch = hostTrees.some((t) => terrain.treeGenera.includes(t));
-    if (exactGenusMatch) return 1;
-    // ÚHÚL text told us the real genera and none match - strong negative signal.
-    return 0.1;
+    // ÚHÚL text named the real genera and none match - strong negative
+    // signal, but the text lists dominant trees, not every admixture.
+    return exactGenusMatch ? 1 : 0.1;
   }
 
-  const expected = expectedForestType(hostTrees);
-  if (!expected || !terrain.dominantType) return 0.5; // forest present but type unknown
-  if (expected === terrain.dominantType) return 0.85; // leaf-type-only match, softer confidence
-  if (expected === "smíšený" || terrain.dominantType === "smíšený") return 0.7;
-  return 0.15; // wrong forest type entirely (e.g. oak species, pure spruce forest)
+  return hostPresence(hostTrees, terrain.dominantType);
 }

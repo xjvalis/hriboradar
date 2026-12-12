@@ -29,6 +29,14 @@ export interface DayOverall {
 }
 
 export function computeDailyOverall(detail: ForecastResponse): DayOverall[] {
+  // Model 2.0+ servers send the index itself (it needs habitat and
+  // abundance weights the client doesn't have). The top-3 blend below is
+  // only the fallback for an older server.
+  if (detail.index) {
+    return detail.index
+      .filter((d) => d.date >= detail.today)
+      .map((d) => ({ date: d.date, overall: d.index_pct }));
+  }
   // /api/forecast's weather[] starts at yesterday (needed server-side for
   // days-since-rain lookback) - not relevant to a forward-looking forecast.
   return detail.weather

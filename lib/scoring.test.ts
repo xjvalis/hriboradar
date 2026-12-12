@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoreSpeciesDay, weatherPotential, MODEL_VERSION, type Species } from "./scoring";
+import { indexFromParts, locationIndex, scoreSpeciesDay, weatherPotential, MODEL_VERSION, type Species } from "./scoring";
 import type { DayWeather } from "./weather";
 import type { TerrainInfo } from "./terrain";
 
@@ -136,6 +136,32 @@ describe("scoreSpeciesDay (golden snapshot)", () => {
     expect(weatherPotential(days, 9, SPECIES)).toBeLessThanOrEqual(95);
   });
 
+  it("handles a season spanning New Year and per-species frost tolerance", () => {
+    // Penízovka/hlíva-style winter species: season Oct-Mar, peak Dec-Jan.
+    const WINTER: Species = {
+      ...SPECIES,
+      host_trees: [],
+      temp_range_c: [0, 10],
+      season_months: [10, 11, 12, 1, 2, 3],
+      season_peak_months: [12, 1],
+    };
+    const day = (date: string, tempMinC = 2): DayWeather => ({
+      date, precipMm: 0, tempAvgC: 4, tempMinC, soilMoisturePct: 20, antecedentWaterMm: 10, isForecast: false,
+    });
+    const season = (date: string, sp = WINTER) => scoreSpeciesDay([day(date)], 0, sp, TERRAIN_MATCH).factors.season;
+    expect(season("2026-01-10")).toBe(1);
+    expect(season("2026-12-20")).toBe(1);
+    expect(season("2026-07-15")).toBeLessThan(0.05);
+    expect(season("2026-03-01")).toBeGreaterThan(season("2026-04-15"));
+    // Dec 31 -> Jan 1 is one day, not a jump across the calendar.
+    expect(Math.abs(season("2026-12-31") - season("2026-01-01"))).toBeLessThan(0.01);
+
+    const hardFrost = [day("2026-12-09", -8), day("2026-12-10", -1)];
+    const frost = (sp: Species) => scoreSpeciesDay(hardFrost, 1, sp, TERRAIN_MATCH).factors.frost;
+    expect(frost(WINTER)).toBeLessThan(0.3);
+    expect(frost({ ...WINTER, frost_tolerance: 0.9 })).toBeGreaterThan(0.9);
+  });
+
   it("season factor changes smoothly across a month boundary, not in a single-day cliff", () => {
     // User feedback 2026-09-16: the old 3-bucket seasonFactor(month) jumped
     // straight from 0.05 (out of season_months) to 0.6 (in season_months)
@@ -177,40 +203,68 @@ describe("scoreSpeciesDay (golden snapshot)", () => {
     expect(deepOffSeason.factors.season).toBeLessThan(seasonBefore);
   });
 
-  it("prevalence factor stays mild and never overturns a clear weather difference", () => {
-    // User's own framing (2026-09-18): a rare species reading 80% can
-    // still be far harder to actually find than a common one reading 50%,
-    // since the % only measures "conditions match", not "there are lots
-    // of these nearby" - real, but this factor must stay a nudge, not a
-    // second scoring axis, per the explicit worry that it might otherwise
-    // just end up favoring hřiby/bedly/muchomůrky at everyone else's
-    // expense. Three checks: the factor itself stays inside its own
-    // documented band regardless of how extreme the input count is
-    // (clamped, not extrapolated), the spread between the rarest and most
-    // common species the model could see is small (well under the 0.9-1.08
-    // band's own ~20% max ratio - real species.json counts don't span the
-    // absolute extremes this test intentionally uses), and - the actual
-    // guarantee that matters - a rare species on a clearly bad weather day
-    // still scores below a common species on a clearly good one, i.e. this
-    // factor can tip a close call but never a lopsided one.
-    const rareSpecies: Species = { ...SPECIES, gbif_occurrence_count_cz: 1 };
-    const commonSpecies: Species = { ...SPECIES, gbif_occurrence_count_cz: 100000 };
+  it("a frozen week stops fruiting even when the soil is wet", () => {
+    // The 1.x bug (found 2026-12-10): temperature/rain/moisture were
+    // averaged, so a December day with temp factor 0 and wet soil still
+    // scored ~50% of ideal. Conditions are limiting now - frost alone ends it.
+    const frozen: DayWeather[] = buildDays().map((d) => ({
+      ...d,
+      tempAvgC: 0,
+      tempMinC: -4,
+      precipMm: 10,
+      soilMoisturePct: 35,
+      antecedentWaterMm: 30,
+    }));
+    const r = scoreSpeciesDay(frozen, 9, SPECIES, TERRAIN_MATCH);
+    expect(r.factors.temp).toBeLessThan(0.05);
+    expect(r.probability_pct).toBeLessThanOrEqual(1);
+  });
 
-    const goodDays = buildDays(); // has one real rain day mid-window, decent moisture ramp
-    const badDays = goodDays.map((d) => ({ ...d, precipMm: 0, soilMoisturePct: 2, antecedentWaterMm: -20 }));
+  it("habitat applies to species without host trees too", () => {
+    // 1.x gave saprotrophs a flat 1.0 anywhere, which is why bedla, václavka
+    // and čirůvka topped every list. Outside forest they now get only their
+    // own outside_forest factor.
+    const sapro: Species = { ...SPECIES, host_trees: [], outside_forest: 0.4 };
+    const noForest: TerrainInfo = { ...TERRAIN_UNKNOWN, hasForestNearby: false, polygonsFound: 0 };
+    const inForest = scoreSpeciesDay(buildDays(), 9, sapro, TERRAIN_UNKNOWN);
+    const outside = scoreSpeciesDay(buildDays(), 9, sapro, noForest);
+    expect(inForest.factors.terrain).toBe(1);
+    expect(outside.factors.terrain).toBe(0.4);
+    expect(outside.probability_pct).toBeLessThan(inForest.probability_pct);
+  });
 
-    const rareGoodWeather = scoreSpeciesDay(goodDays, 9, rareSpecies, TERRAIN_MATCH);
-    const commonBadWeather = scoreSpeciesDay(badDays, 9, commonSpecies, TERRAIN_MATCH);
+  it("an unknown forest is judged by how likely the host tree grows there", () => {
+    // 1.x: flat 0.5 for every mycorrhizal species. A spruce associate is
+    // near-certain to find a host in an unknown Czech forest, an aspen one isn't.
+    const spruce = scoreSpeciesDay(buildDays(), 9, { ...SPECIES, host_trees: ["smrk"] }, TERRAIN_UNKNOWN);
+    const aspen = scoreSpeciesDay(buildDays(), 9, { ...SPECIES, host_trees: ["topol osika"] }, TERRAIN_UNKNOWN);
+    expect(spruce.factors.terrain).toBeGreaterThan(0.6);
+    expect(aspen.factors.terrain).toBeLessThan(0.4);
+  });
 
-    // The factor itself never leaves its documented band, even for
-    // deliberately extreme counts (1 and 100,000) no real species has.
-    expect(rareGoodWeather.factors.prevalence).toBeGreaterThanOrEqual(0.9);
-    expect(commonBadWeather.factors.prevalence).toBeLessThanOrEqual(1.08);
+  it("a rare species reads lower than a common one on the same day, but weather still decides", () => {
+    const rare: Species = { ...SPECIES, gbif_occurrence_count_cz: 30 };
+    const common: Species = { ...SPECIES, gbif_occurrence_count_cz: 600 };
+    const good = buildDays();
+    const bad = good.map((d) => ({ ...d, precipMm: 0, soilMoisturePct: 2, antecedentWaterMm: -20 }));
+    const rareGood = scoreSpeciesDay(good, 9, rare, TERRAIN_MATCH);
+    const commonGood = scoreSpeciesDay(good, 9, common, TERRAIN_MATCH);
+    const commonBad = scoreSpeciesDay(bad, 9, common, TERRAIN_MATCH);
+    expect(rareGood.probability_pct).toBeLessThan(commonGood.probability_pct);
+    expect(rareGood.probability_pct).toBeGreaterThan(commonBad.probability_pct);
+  });
 
-    // The core guarantee: good weather for a rare species beats bad
-    // weather for a common one, by a wide margin - prevalence nudges,
-    // it doesn't invert.
-    expect(rareGoodWeather.probability_pct).toBeGreaterThan(commonBadWeather.probability_pct + 10);
+  it("the index ignores species that cannot grow at this place", () => {
+    // A species with zero habitat carries zero weight - no special-case cap
+    // on saprotrophs needed any more.
+    expect(
+      indexFromParts([
+        { abundance: 1, habitat: 1, fruiting: 0.6 },
+        { abundance: 1, habitat: 0, fruiting: 0 },
+      ])
+    ).toBe(60);
+    expect(indexFromParts([{ abundance: 1, habitat: 1, fruiting: 0.6 }], 0.15)).toBe(9);
+    expect(locationIndex(buildDays(), 9, [SPECIES], TERRAIN_MATCH)).toBe(weatherPotential(buildDays(), 9, SPECIES));
   });
 
   it("stays pinned to the version this snapshot was written under", () => {
@@ -218,6 +272,6 @@ describe("scoreSpeciesDay (golden snapshot)", () => {
     // is correct - update this literal alongside deleting the stale
     // snapshot file (not just `vitest -u`), so the version bump is visible
     // in the diff instead of buried in a regenerated snapshot.
-    expect(MODEL_VERSION).toBe("1.10.0");
+    expect(MODEL_VERSION).toBe("2.1.0");
   });
 });

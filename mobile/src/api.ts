@@ -46,6 +46,8 @@ export interface DayScore {
   factors: {
     season: number;
     temp: number;
+    // Model 2.0+: frost damage over the past few days, 0-1 (1 = no frost).
+    frost?: number;
     rain_timing: number;
     moisture: number;
     terrain: number;
@@ -93,6 +95,9 @@ export interface ForecastResponse {
   };
   current: CurrentConditions | null;
   weather: DayWeather[];
+  // Houbový index per day (server-side, lib/scoring.ts's locationIndex).
+  // Optional: responses from servers older than model 2.0 don't send it.
+  index?: { date: string; index_pct: number }[];
   species: SpeciesForecast[];
 }
 
@@ -118,7 +123,7 @@ export async function getForecast(lat: number, lon: number): Promise<ForecastRes
 export interface GridResponse {
   generated_at: string;
   gridSpacingM: number;
-  speciesList: { id: string; name_cz: string; host_trees: string[] }[];
+  speciesList: { id: string; name_cz: string; host_trees: string[]; abundance?: number; outside_forest?: number }[];
   points: { lat: number; lon: number; overall: number; scores: Record<string, number> }[];
 }
 
