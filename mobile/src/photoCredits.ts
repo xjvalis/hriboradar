@@ -70,4 +70,34 @@ export const PHOTO_CREDITS: Record<string, PhotoCredit> = {
     license: "CC BY-SA 4.0",
     source: "https://commons.wikimedia.org/wiki/File:Gewone_oesterzwam_(Pleurotus_ostreatus)_31-12-2020_(d.j.b.)_03.jpg",
   },
+  "hrib-dubovy": {
+    author: "Björn S...",
+    license: "CC BY-SA 2.0",
+    source: "https://commons.wikimedia.org/wiki/File:Boletus_reticulatus_(28539035004).jpg",
+  },
+  "kremenac-brezovy": {
+    author: "Andreas Kunze",
+    license: "CC BY-SA 3.0",
+    source: "https://commons.wikimedia.org/wiki/File:2006-09-02_Leccinum_versipelle.jpg",
+  },
+  "bedla-vysoka": {
+    author: "Pierre André Leclercq",
+    license: "CC BY-SA 4.0",
+    source: "https://commons.wikimedia.org/wiki/File:Boeschepe.-_Macrolepiota_procera_dans_un_pr%C3%A9_en_2019.jpg",
+  },
+  "holubinka-nazelenala": {
+    author: "Björn S...",
+    license: "CC BY-SA 2.0",
+    source: "https://commons.wikimedia.org/wiki/File:Green-cracking_Russula_-_Russula_virescens_(36809338303).jpg",
+  },
+  "muchomurka-ruzovka": {
+    author: "Archenzo",
+    license: "CC BY-SA 3.0",
+    source: "https://commons.wikimedia.org/wiki/File:Amanita_rubescens.JPG",
+  },
+  "vaclavka-obecna": {
+    author: "Stu's Images",
+    license: "CC BY-SA 4.0",
+    source: "https://commons.wikimedia.org/wiki/File:Armillaria_mellea,_Honey_Fungus,_UK,_3.jpg",
+  },
 };
