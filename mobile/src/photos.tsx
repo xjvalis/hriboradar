@@ -30,6 +30,13 @@ const PHOTOS: Record<string, ReturnType<typeof require>> = {
   "muchomurka-ruzovka": require("../assets/mushrooms/muchomurka-ruzovka.jpg"),
   "vaclavka-obecna": require("../assets/mushrooms/vaclavka-obecna.jpg"),
   "ciruvka-fialova": require("../assets/mushrooms/ciruvka-fialova.jpg"),
+  // Collybie à pied velouté (Flammulina velutipes).jpg by JackyM59 (Wikimedia
+  // Commons), CC BY-SA 4.0, cropped - https://commons.wikimedia.org/wiki/File:Collybie_%C3%A0_pied_velout%C3%A9_(Flammulina_velutipes).jpg
+  "penizovka-sametonoha": require("../assets/mushrooms/penizovka-sametonoha.jpg"),
+  // Gewone oesterzwam (Pleurotus ostreatus) 31-12-2020 (d.j.b.) 03.jpg by
+  // Dominicus Johannes Bergsma (Wikimedia Commons), CC BY-SA 4.0, resized -
+  // https://commons.wikimedia.org/wiki/File:Gewone_oesterzwam_(Pleurotus_ostreatus)_31-12-2020_(d.j.b.)_03.jpg
+  "hliva-ustricna": require("../assets/mushrooms/hliva-ustricna.jpg"),
 };
 
 export function MushroomThumb({

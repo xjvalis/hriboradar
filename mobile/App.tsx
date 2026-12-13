@@ -5,6 +5,10 @@ import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { initSentry, wrapWithSentry } from "./src/sentry";
 import { palette } from "./src/theme";
+import { ConsentProvider, useConsent } from "./src/ConsentContext";
+import { OnboardingScreen } from "./src/components/OnboardingScreen";
+import { identifyUser, trackScreen } from "./src/analytics";
+import { noteAppOpen } from "./src/reviewPrompt";
 
 initSentry();
 import { LoadingScreen } from "./src/components/LoadingScreen";
@@ -64,7 +68,21 @@ function AppShell() {
   const { user, loading: authLoading, passwordRecovery } = useAuth();
   const { resolved: locationResolved } = useLocation();
   const { monthlyTipsEnabled, loaded: prefsLoaded } = useNotificationPrefs();
+  const { onboarded, loaded: consentLoaded } = useConsent();
   useNotificationGenerator();
+
+  // Tab views and the signed-in user id for analytics. Both are no-ops
+  // until the person has consented (analytics.ts), so they are safe to call
+  // unconditionally here.
+  useEffect(() => {
+    trackScreen(active);
+  }, [active]);
+  useEffect(() => {
+    identifyUser(user?.id ?? null);
+  }, [user?.id]);
+  useEffect(() => {
+    noteAppOpen();
+  }, []);
 
   // Asked right away rather than waiting for someone to touch a
   // notification-related switch first - on request, since "kdo bude appku
@@ -74,9 +92,11 @@ function AppShell() {
   // null to signed-in, which is what actually lets the token reach the
   // server (registerForPushNotificationsAsync needs a session).
   useEffect(() => {
-    if (!prefsLoaded) return;
+    // Held until the intro is done so the system permission dialog doesn't
+    // pop up on top of the onboarding screen.
+    if (!prefsLoaded || !consentLoaded || !onboarded) return;
     void registerForPushNotificationsAsync(monthlyTipsEnabled);
-  }, [user, prefsLoaded]);
+  }, [user, prefsLoaded, consentLoaded, onboarded]);
 
   if (!fontsLoaded || authLoading) {
     return (
@@ -172,6 +192,7 @@ function AppShell() {
 function App() {
   return (
     <SafeAreaProvider>
+      <ConsentProvider>
       <AuthProvider>
         <SubscriptionProvider>
           <PaywallProvider>
@@ -185,6 +206,7 @@ function App() {
                           <AuthScreenProvider>
                             <AboutScreenProvider>
                               <AppShell />
+                              <OnboardingScreen />
                             </AboutScreenProvider>
                           </AuthScreenProvider>
                         </AppNavigationProvider>
@@ -197,6 +219,7 @@ function App() {
           </PaywallProvider>
         </SubscriptionProvider>
       </AuthProvider>
+      </ConsentProvider>
     </SafeAreaProvider>
   );
 }

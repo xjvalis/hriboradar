@@ -50,8 +50,7 @@ export function MapInfoSheet({ onClose }: { onClose: () => void }) {
         </Text>
 
         <Text style={styles.footnote}>
-          Čísla jsou odhad z počasí, půdy a sezóny, ne garance nálezu. Model
-          se postupně zpřesňuje podle toho, co lidi v appce zapisují.
+          Čísla jsou odhad z počasí, půdy a sezóny, ne garance nálezu.
         </Text>
       </ScrollView>
     </BottomSheet>

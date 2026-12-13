@@ -43,9 +43,19 @@ const MONTH_NAMES_CZ = [
   "pro",
 ];
 
+// Seasons spanning New Year (penízovka: Oct-Mar) start after the largest
+// gap in the list, so they read "Říj · ... · Bře", not "Led · ... · Pro".
 export function monthsToLabel(months: number[]): string {
-  return [...months]
-    .sort((a, b) => a - b)
+  const sorted = [...new Set(months)].sort((a, b) => a - b);
+  let start = 0;
+  let gap = sorted.length ? sorted[0] + 12 - sorted[sorted.length - 1] : 0;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] > gap) {
+      gap = sorted[i] - sorted[i - 1];
+      start = i;
+    }
+  }
+  return [...sorted.slice(start), ...sorted.slice(0, start)]
     .map((m) => MONTH_NAMES_CZ[m - 1])
     .join(" · ");
 }

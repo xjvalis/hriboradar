@@ -1,4 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { track } from "./analytics";
+import { noteSpeciesViewedAndMaybeAsk } from "./reviewPrompt";
 
 interface SpeciesDetailContextValue {
   selectedSpeciesId: string | null;
@@ -15,8 +17,14 @@ export function SpeciesDetailProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       selectedSpeciesId,
-      openSpecies: setSelectedSpeciesId,
-      closeSpecies: () => setSelectedSpeciesId(null),
+      openSpecies: (id: string) => {
+        track("species_opened", { species_id: id });
+        setSelectedSpeciesId(id);
+      },
+      closeSpecies: () => {
+        setSelectedSpeciesId(null);
+        void noteSpeciesViewedAndMaybeAsk();
+      },
     }),
     [selectedSpeciesId]
   );

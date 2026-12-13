@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { track } from "./analytics";
 
 // Same shape as LocationPickerContext/SpeciesDetailContext - the paywall
 // sheet itself renders once at the app shell's top level (PaywallModal),
@@ -25,6 +26,7 @@ export function PaywallProvider({ children }: { children: ReactNode }) {
       openPaywall: (r?: string) => {
         setReason(r ?? null);
         setIsOpen(true);
+        track("paywall_shown", { reason: r ?? null });
       },
       closePaywall: () => setIsOpen(false),
     }),

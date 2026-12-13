@@ -41,13 +41,12 @@ export function scoreColor(pct: number): string {
   return tier === "good" ? palette.success : tier === "medium" ? palette.accent : palette.danger;
 }
 
-export function scoreLabel(pct: number): string {
-  // A real, hard zero (not just "poor") only happens when the terrain grid
-  // found no forest within ~750m at all (see terrainMatchFactor in
-  // lib/terrain.ts) - a city block or open field, not just bad weather.
-  // Worth its own copy rather than folding into "Nepravděpodobné", which
-  // reads like "technically possible, just unlikely."
-  if (pct === 0) return "Tady žádný les není";
+export function scoreLabel(pct: number, noForest = false): string {
+  // Driven by the terrain lookup itself (terrain.hasForestNearby), not by a
+  // zero score: since model 2.0 a zero also means "forest, but nothing is
+  // fruiting" (frost, off-season), which is a different message.
+  if (noForest) return "Tady žádný les není";
+  if (pct === 0) return "Teď nerostou";
   const tier = scoreTier(pct);
   return tier === "good" ? "Dobré podmínky" : tier === "medium" ? "Slabší šance" : "Nepravděpodobné";
 }
@@ -55,8 +54,9 @@ export function scoreLabel(pct: number): string {
 // A one-line editorial opener, distinct from scoreLabel (a status word) -
 // this is the "field guide voice" line that precedes the factual weather
 // explanation, e.g. "Houbám dnes chybí vlhkost a čas. 4. den po dešti..."
-export function scoreFlavor(pct: number): string {
-  if (pct === 0) return "Nejspíš byste tu houbu hledali marně";
+export function scoreFlavor(pct: number, noForest = false): string {
+  if (noForest) return "Nejspíš byste tu houbu hledali marně";
+  if (pct < 5) return "Houby teď v lese nerostou";
   const tier = scoreTier(pct);
   if (tier === "good") return "Dnes to v lese žije";
   if (tier === "medium") return "Les se pomalu probouzí";

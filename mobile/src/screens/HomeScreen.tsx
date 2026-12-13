@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { RefreshCw } from "lucide-react-native";
-import { palette, radius, scoreFlavor, space, ts, type } from "../theme";
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { RefreshCw, Share2 } from "lucide-react-native";
+import { palette, radius, scoreFlavor, scoreLabel, space, ts, type } from "../theme";
+import { track } from "../analytics";
 import { getForecast, type ForecastResponse } from "../api";
 import { computeDailyOverall } from "../forecastMath";
 import { REGIONS } from "../regions";
@@ -40,16 +41,35 @@ function urbanExplanation(indexValue: number): string {
 }
 
 function buildExplanation(data: ForecastResponse, top: ReturnType<typeof topSpeciesOf>, indexValue: number) {
+  const noForest = !data.terrain.hasForestNearby;
   if (data.terrain.isUrban) return urbanExplanation(indexValue);
-  const names = top.slice(0, 2).map((x) => x.sp.name_cz).join(" a ");
-  const since = top[0]?.today.factors.days_since_rain;
-  const rainPart =
-    since == null
-      ? "delší dobu bez vydatnějšího deště"
-      : since <= 2
-        ? "nedávno pršelo, půda ještě sytí"
-        : `${since}. den po posledním vydatnějším dešti`;
-  return `${scoreFlavor(indexValue)} - ${rainPart}. Nejlepší podmínky mají teď ${names || "mykorhizní druhy"}.`;
+  const flavor = scoreFlavor(indexValue, noForest);
+  if (noForest) return `${flavor} - v okolí není les.`;
+  const f = top[0]?.today.factors;
+  const tempC = data.weather.find((w) => w.date === data.today)?.tempC;
+  // Name the actual limiting condition: since model 2.0 cold and frost stop
+  // fruiting outright, so "it rained recently" would be the wrong reason.
+  const since = f?.days_since_rain;
+  const reason =
+    f?.frost != null && f.frost < 0.6
+      ? "v posledních dnech mrzlo"
+      : tempC != null && tempC <= 5
+        ? "na houby je moc zima"
+        : since == null
+          ? "delší dobu bez vydatnějšího deště"
+          : since <= 2
+            ? "nedávno pršelo, půda ještě sytí"
+            : `${since}. den po posledním vydatnějším dešti`;
+  // Common names are lowercase mid-sentence ("hlíva ústřičná").
+  const growing = top
+    .filter((x) => x.today.probability_pct > 0)
+    .slice(0, 2)
+    .map((x) => x.sp.name_cz.charAt(0).toLocaleLowerCase("cs") + x.sp.name_cz.slice(1));
+  if (growing.length === 0) return `${flavor} - ${reason}.`;
+  // A low index with something still growing (winter: hlíva, penízovka)
+  // must not open with "Houby teď v lese nerostou".
+  if (indexValue < 5) return `Teď roste jen málo - ${reason}. Šanci mají hlavně ${growing.join(" a ")}.`;
+  return `${flavor} - ${reason}. Nejlepší podmínky mají teď ${growing.join(" a ")}.`;
 }
 
 export default function HomeScreen() {
@@ -155,7 +175,28 @@ export default function HomeScreen() {
 
         {data && (
           <View style={{ marginTop: space.base }}>
-            <IndexCard value={indexValue} explanation={buildExplanation(data, top, indexValue)} />
+            <IndexCard
+              value={indexValue}
+              noForest={!data.terrain.hasForestNearby}
+              explanation={buildExplanation(data, top, indexValue)}
+            />
+            <Pressable
+              onPress={() => {
+                track("share_tapped", { index: indexValue });
+                // Plain text + the site link: the site is what the ad/store
+                // links hang off, and a text share works in every messenger.
+                void Share.share({
+                  message: `Houbový index pro ${location.label}: ${indexValue}/100 (${scoreLabel(indexValue, !data.terrain.hasForestNearby).toLowerCase()}). Zkontroluj si i své místo v Hřiboradaru: https://hriboradar.app`,
+                });
+              }}
+              style={styles.shareBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Sdílet houbový index"
+              hitSlop={8}
+            >
+              <Share2 size={ts(14)} strokeWidth={1.8} color={palette.inkSoft} />
+              <Text style={styles.shareText}>Sdílet</Text>
+            </Pressable>
           </View>
         )}
 
@@ -214,6 +255,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.lg, paddingTop: space.base, paddingBottom: space.xxl },
   eyebrowRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   eyebrow: { ...type.eyebrow, color: palette.secondary },
+  shareBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-end", marginTop: space.sm },
+  shareText: { ...type.bodySmall, color: palette.inkSoft },
   headline: { ...type.displayXl, color: palette.ink, marginTop: 2 },
   errorRow: {
     flexDirection: "row",

@@ -25,7 +25,7 @@ export function LocationCard({
           {region}
           {distanceKm != null ? ` · ${distanceKm} km` : ""}
         </Text>
-        <Text style={styles.top}>Nejvíc: {topSpecies}</Text>
+        {probabilityPct > 0 ? <Text style={styles.top}>Nejvíc: {topSpecies}</Text> : <Text style={styles.top}>Teď nic neroste</Text>}
       </View>
       <ProbabilityBadge pct={probabilityPct} style={{ alignSelf: "center" }} />
     </Pressable>

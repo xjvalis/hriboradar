@@ -6,7 +6,8 @@
     "fact_check_2026-08-06": "Spot-checked host_trees, edibility, and season/peak claims for the mycologically riskiest and highest-visibility species (Boletus edulis/reticulatus, Leccinum scabrum, Suillus luteus, Amanita rubescens, Armillaria mellea) against myko.cz, First Nature, Wikipedia (cs), and the Egli et al. 2006 Swiss long-term harvesting study (ScienceDirect/DORA WSL) - all held up. Added safety_note (deadly-lookalike warnings) to muchomurka-ruzovka and vaclavka-obecna, the two species with real, documented confusion risk with toxic/deadly relatives. NOT independently re-verified against primary literature this pass: the remaining 10 species' host_trees/habitat, and the numeric temp_range_c/days_after_rain/min_rain_mm thresholds for all 15 (still literature-informed estimates per source_note above, not calibrated) - those follow the same standard taxonomic associations (one genus/host per species, e.g. Leccinum aurantiacum-aspen, Lactarius deterrimus-spruce) found in any general field guide, but weren't individually re-checked source-by-source.",
     "season_months_correction_2026-08-06": "User flagged January in bedla-vysoka and liska-obecna's season_months, which prompted a full systematic re-check against the underlying gbif_phenology_raw.json (raw per-month occurrence counts) rather than just the two flagged species. Method: for every species, checked whether any nonzero-count month is separated from the rest of the season by a run of zero-count months on both sides - real fruiting seasons are contiguous, so an isolated month cut off by a gap of complete zeros is a strong signal of a mis-dated/mis-identified GBIF record rather than genuine phenology, regardless of its raw count (e.g. bedla-vysoka had 3 raw January records against a real season of May-November - a plausible count on its own, but isolated by 3 solid zero-months, and directly contradicted by field-guide consensus that it 'does not fruit during winter months or after hard frosts'). Found and removed 8 such isolated months across 7 species, each cross-checked against field-guide sources: liska-obecna, bedla-vysoka, muchomurka-ruzovka, vaclavka-obecna (spurious January each), ryzec-smrkovy (spurious February), plus three caught only by this systematic pass - kotrc-kadeřavy (spurious May; Sparassis crispa documented late July-October, no May mention anywhere), vaclavka-obecna again (spurious June; 'mushrooms in spring/summer are almost always not A. mellea'), and ciruvka-fialova (spurious June; Lepista nuda documented strictly September-December, 'no references to spring or early summer fruiting' despite a non-trivial raw count of 10/51 - count magnitude alone isn't proof of genuine signal). season_peak_months were unaffected throughout (already mid-year/autumn only). Contiguous edge months with thin counts (e.g. hrib-smrkovy's month 5 at count=1, directly attached to the rest of the season with no gap) were deliberately left alone - the rule targets temporal isolation, not low counts per se, since low-count genuine shoulder-season months are expected for less-recorded species.",
     "mycology_audit_2026-09-16": "Full 16-species re-check (4 parallel research passes against myko.cz, mykologie.net, first-nature.com and current Czech foraging-forum reports) triggered by ciruvka-fialova (Lepista nuda) structurally dominating the map everywhere - it has host_trees=[] (correctly, it's a litter saprotroph) so it always skips the terrain penalty other species get, and its temp_range_c/season_months turned out to ALSO be too permissive (upper temp bound 15->13, season start August->September - Czech sources put it strictly September-December, cold-shock-triggered), compounding the missing-terrain-penalty effect. Applied elsewhere: liska-obecna's host_trees was similarly too broad (smrk/borovice/buk/dub, sourced from a UK guide describing oak woodland) for Czech conditions, where it's overwhelmingly spruce-associated - narrowed to smrk/borovice/briza per Czech-specific sources, and its December season claim (unsupported anywhere) dropped. kotrc-kadeřavy's host_trees had a bare 'jehličnany obecně' (conifers in general) entry that doesn't correspond to any real matchable genus and overstated its actual host range (S. crispa is pine-specific in Czech sources; broader conifer association belongs to a different species, S. brevipes) - removed. kremenac-osikovy's name_latin was Leccinum aurantiacum, but its host_trees (aspen-only) and Czech name actually describe Leccinum rufum/albostipitatum under current taxonomy - L. aurantiacum proper has a much broader host range (oak/willow/pine/birch/spruce) and a different Czech name; corrected the name_latin field, left host_trees as-is since aspen-only was already right for the intended species. muchomurka-ruzovka's season_peak_months was the disjoint [7,9] (July AND September, skipping August) - a data-entry error, since myko.cz describes continuous June-November fruiting with no August dip; made contiguous [7,8,9]. Several species had season_months trimmed or extended to match sourced windows more precisely (hrib-dubovy confirmed already correct - see confidence_note; kozak-brezovy, bedla-vysoka, klouzek-zrnity trimmed; klouzek-slizky extended; ryzec-smrkovy, kotrc-kadeřavy had an unsupported December dropped). vaclavka-obecna's season_peak_months widened Oct-only to Sept-Oct (low-priority, well-sourced either way). holubinka-nazelenala's flagged Czech-name/species mismatch was resolved the same day (user confirmed): name_latin corrected Russula aeruginea -> Russula virescens, host_trees changed smrk/bříza -> buk/dub/bříza to match its real light-deciduous-forest habitat. smrz-obecny and hrib-dubovy (previously investigated live, see the 2026-09-15/16 conversation this data change accompanies) were re-confirmed correct as-is. hrib-smrkovy gained 'jedle' (fir) in host_trees for documentation accuracy, though terrain.ts's genus-matching doesn't currently have a distinct fir bit, so this has no scoring effect yet.",
-    "gbif_occurrence_refresh_2026-09-18": "All 16 species' gbif_occurrence_count_cz re-fetched live (GBIF species/match -> occurrence/search?taxonKey=X&country=CZ&limit=0, the same method the original 2026-08-04 pipeline used - verified by reproducing Boletus edulis's original taxonKey 5954958 exactly) rather than reusing the 2026-08-04 snapshot, triggered by building a species-prevalence scoring factor (see lib/scoring.ts's prevalenceFactor) where stale/wrong counts would silently bias every species' score. 14 of 16 counts simply grew (GBIF is a live, continuously-updated database - a 6-week-old snapshot undercounting by 0-35% is expected, not a bug) - full before/after table and raw match/count responses saved in data-prep/gbif_refresh_2026-09-18.json. Two were substantively WRONG, not just stale: holubinka-nazelenala's stored 14 was fetched under its old (incorrect) name_latin 'Russula aeruginea' before yesterday's taxonomy fix to 'Russula virescens' - the real R. virescens count is 50, a >3x difference that would have meaningfully understated how common this species actually is. smrz-obecny's stored 180 had no traceable source at all (absent from gbif_phenology_raw.json entirely, unlike every other species - it never went through the original pipeline); the live, twice-independently-verified count (plain search and a country facet, both agreeing) is 89. kremenac-osikovy's count needed a second look but turned out fine: GBIF's backbone taxonomy files 'Leccinum rufum' as a SYNONYM of accepted 'Leccinum aurantiacum' (contradicting yesterday's Czech-mycology-sourced conclusion that they're distinct species - a genuine unresolved disagreement between taxonomic authorities, not a bug to fix here) - querying the accepted key returns 28, identical to the original value, confirming it was already correct and needs no change despite the name mismatch. All 16 values are now from one consistent live snapshot rather than a mix of 2026-08-04 and ad-hoc numbers."
+    "gbif_occurrence_refresh_2026-09-18": "All 16 species' gbif_occurrence_count_cz re-fetched live (GBIF species/match -> occurrence/search?taxonKey=X&country=CZ&limit=0, the same method the original 2026-08-04 pipeline used - verified by reproducing Boletus edulis's original taxonKey 5954958 exactly) rather than reusing the 2026-08-04 snapshot, triggered by building a species-prevalence scoring factor (see lib/scoring.ts's prevalenceFactor) where stale/wrong counts would silently bias every species' score. 14 of 16 counts simply grew (GBIF is a live, continuously-updated database - a 6-week-old snapshot undercounting by 0-35% is expected, not a bug) - full before/after table and raw match/count responses saved in data-prep/gbif_refresh_2026-09-18.json. Two were substantively WRONG, not just stale: holubinka-nazelenala's stored 14 was fetched under its old (incorrect) name_latin 'Russula aeruginea' before yesterday's taxonomy fix to 'Russula virescens' - the real R. virescens count is 50, a >3x difference that would have meaningfully understated how common this species actually is. smrz-obecny's stored 180 had no traceable source at all (absent from gbif_phenology_raw.json entirely, unlike every other species - it never went through the original pipeline); the live, twice-independently-verified count (plain search and a country facet, both agreeing) is 89. kremenac-osikovy's count needed a second look but turned out fine: GBIF's backbone taxonomy files 'Leccinum rufum' as a SYNONYM of accepted 'Leccinum aurantiacum' (contradicting yesterday's Czech-mycology-sourced conclusion that they're distinct species - a genuine unresolved disagreement between taxonomic authorities, not a bug to fix here) - querying the accepted key returns 28, identical to the original value, confirming it was already correct and needs no change despite the name mismatch. All 16 values are now from one consistent live snapshot rather than a mix of 2026-08-04 and ad-hoc numbers.",
+    "winter_species_2026-12-10": "Added penizovka-sametonoha (Flammulina velutipes) and hliva-ustricna (Pleurotus ostreatus), the common Czech winter wood fungi, so the model no longer reports 0 % all winter. Both seasons span New Year (lib/scoring.ts seasonFactor now handles that) and both carry frost_tolerance. season_months/peaks from GBIF month facets for CZ plus DE/AT/PL/SK (Flammulina CZ 38 records vs 3,034 HUMAN_OBSERVATION in the neighbours; Pleurotus CZ 181 vs 4,663), gbif_occurrence_count_cz by the same occurrence/search?taxonKey&country=CZ method (taxonKeys 3341441, 2526530). temp_range_c/days_after_rain/min_rain_mm and frost_tolerance are literature estimates."
   },
   "species": [
     {
@@ -212,6 +213,7 @@
       "name_latin": "Macrolepiota procera",
       "group": "saprotrofní",
       "host_trees": [],
+      "outside_forest": 0.6,
       "habitat": "louky, lesní okraje, paseky, pastviny",
       "soil": "neurčeno (široká tolerance)",
       "moisture_need": "střední",
@@ -511,6 +513,7 @@
       "name_latin": "Armillaria mellea",
       "group": "parazitická",
       "host_trees": [],
+      "outside_forest": 0.15,
       "habitat": "u pařezů a kořenů, v trsech na listnatém i jehličnatém dřevě",
       "soil": "neurčeno",
       "moisture_need": "vysoká",
@@ -546,6 +549,7 @@
       "name_latin": "Lepista nuda",
       "group": "saprotrofní",
       "host_trees": [],
+      "outside_forest": 0.4,
       "habitat": "listnatá hrabanka, kompost, zahrady",
       "soil": "neurčeno",
       "moisture_need": "střední",
@@ -580,6 +584,7 @@
       "name_latin": "Morchella esculenta",
       "group": "saprotrofní",
       "host_trees": [],
+      "outside_forest": 0.5,
       "habitat": "světlé listnaté lesy a jejich okraje, staré sady, lužní lesy podél řek, narušená nebo spálená půda",
       "soil": "vápenatá, výživná",
       "moisture_need": "střední",
@@ -606,6 +611,85 @@
       "confidence_note": "Na rozdíl od ostatních druhů v appce neroste ve vazbě na konkrétní strom ani v hlavní podzimní sezóně - jarní výskyt a vazba na narušenou/vápenatou půdu jsou modelem hůř podchytitelné, odhad je proto orientační.",
       "collecting_note": "Hledej brzy zjara ve starých sadech, na spálené či jinak narušené půdě a v lužních lesích podél řek - smrž má rád vápenatou, prohřátou zem. Dutá nožička se snadno utrhne i s kouskem hlíny, proto je praktičtější opatrně řezat u báze.",
       "safety_note": "Syrový nebo nedovařený způsobuje zažívací potíže - vždy důkladně tepelně upravte. Nezaměňujte s jedovatým ucháčem obecným (Gyromitra esculenta): pravý smrž má na klobouku pravidelné voštinovité jamky a je po podélném přeříznutí od špičky klobouku až po konec nožičky celý dutý; ucháč má mozkovitě zvlněný (ne voštinovitý) klobouk a dužninu uvnitř komůrkovanou, ne dutou. Bez jistoty v určení nesbírejte."
+    },
+    {
+      "id": "penizovka-sametonoha",
+      "name_cz": "Penízovka sametonohá",
+      "name_latin": "Flammulina velutipes",
+      "group": "saprotrofní / parazitická",
+      "host_trees": [],
+      "outside_forest": 0.4,
+      "habitat": "v trsech na odumřelém i živém listnatém dřevě - vrby, topoly, jasany, buky; často u potoků, v lužních lesích a parcích",
+      "soil": "neurčeno",
+      "moisture_need": "střední",
+      "temp_range_c": [
+        0,
+        10
+      ],
+      "days_after_rain": [
+        3,
+        10
+      ],
+      "min_rain_mm": 10,
+      "season_months": [
+        10,
+        11,
+        12,
+        1,
+        2,
+        3
+      ],
+      "season_peak_months": [
+        12,
+        1
+      ],
+      "gbif_occurrence_count_cz": 38,
+      "frost_tolerance": 0.9,
+      "edibility": "jedlá",
+      "model_confidence": "nízká",
+      "confidence_note": "Zimní houba: plodnice snesou zmrznutí a po oblevě rostou dál, proto model mráz skoro netrestá (frost_tolerance). Sezóna a vrchol podle tisíců nálezů z Německa, Rakouska, Polska a Slovenska (GBIF, vrchol prosinec-leden); z Česka je v GBIF jen 38 záznamů, z toho 6 s přesným datem, takže časování zatím nejde ověřit na českých datech. Teplotní okno je odhad z literatury.",
+      "collecting_note": "Hledej po oblevě na kmenech a pařezech vrb a topolů, hlavně podél potoků a řek. Roste v trsech, sbírej jen klobouky - třeň je tuhý. Mladé plodnice jsou lepkavé a lesklé, to je v pořádku.",
+      "safety_note": "Na dřevě v trsech roste i smrtelně jedovatá čepičatka jehličnanová (Galerina marginata). Penízovka má sametový tmavohnědý třeň bez prstenu, bělavé až nažloutlé lupeny a bílý výtrusný prach; čepičatka má na třeni prsten nebo jeho zbytky a rezavohnědé lupeny i výtrusný prach. Každý kousek z trsu zkontrolujte zvlášť."
+    },
+    {
+      "id": "hliva-ustricna",
+      "name_cz": "Hlíva ústřičná",
+      "name_latin": "Pleurotus ostreatus",
+      "group": "saprotrofní / parazitická",
+      "host_trees": [],
+      "outside_forest": 0.3,
+      "habitat": "v trsech na kmenech a pařezech listnáčů - buk, topol, vrba, bříza; v lese i v alejích a parcích",
+      "soil": "neurčeno",
+      "moisture_need": "střední",
+      "temp_range_c": [
+        3,
+        12
+      ],
+      "days_after_rain": [
+        3,
+        10
+      ],
+      "min_rain_mm": 10,
+      "season_months": [
+        9,
+        10,
+        11,
+        12,
+        1,
+        2,
+        3
+      ],
+      "season_peak_months": [
+        10,
+        11,
+        12
+      ],
+      "gbif_occurrence_count_cz": 181,
+      "frost_tolerance": 0.7,
+      "edibility": "jedlá",
+      "model_confidence": "střední",
+      "confidence_note": "Roste po prvních mrazících od podzimu do jara, mírný mráz jí nevadí (frost_tolerance). Sezóna podle GBIF z Česka (181 záznamů, nejvíc říjen-listopad) a okolních zemí (vrchol listopad-leden). Letní hlíva plicní (Pleurotus pulmonarius) je jiný druh a v modelu není.",
+      "collecting_note": "Hledej na padlých kmenech a pařezech buků a topolů, v zimě i na stromech v alejích. Roste v patrových trsech - řež celý trs u báze a vezmi mladší, pružné klobouky; staré bývají tuhé."
     }
   ]
 }

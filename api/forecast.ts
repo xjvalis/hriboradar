@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { fetchWeather } from "../lib/weather";
-import { scoreSpeciesDay, MODEL_VERSION, type Species } from "../lib/scoring";
+import { locationIndex, scoreSpeciesDay, MODEL_VERSION, type Species } from "../lib/scoring";
 import { fetchTerrain } from "../lib/terrain";
 import { applyCalibratedProbability } from "../lib/calibration";
 import { parseLatLon } from "../lib/validate";
@@ -124,6 +124,14 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }))
     );
 
+    // The houbový index per day (lib/scoring.ts's locationIndex) - computed
+    // here rather than client-side, since it needs each species' habitat and
+    // abundance weights, not just the final percentages.
+    const index = days.slice(outputStart).map((d, offset) => ({
+      date: d.date,
+      index_pct: locationIndex(days, outputStart + offset, species, terrain),
+    }));
+
     // Real day-level weather (not derived from the normalized 0-1 scoring
     // factors) - the UI needs actual °C / soil-moisture-% / rain-mm, not a
     // back-computed approximation of them.
@@ -142,6 +150,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       terrain,
       current,
       weather: premium ? weather : weather.slice(0, freeTierCutoff),
+      index: premium ? index : index.slice(0, freeTierCutoff),
       species: premium ? result : result.map((sp) => ({ ...sp, days: sp.days.slice(0, freeTierCutoff) })),
     });
   } catch (err) {

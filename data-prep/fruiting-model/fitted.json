@@ -1,0 +1,73 @@
+{
+  "fitted_on": "2026-12-10",
+  "train_cases": 1800,
+  "test_cases": 996,
+  "params": {
+    "seasonTailMonths": 0.10258708637645028,
+    "seasonResidual": 0.036325026628919135,
+    "thermalWindowDays": 13.44386155325588,
+    "thermalEdge": 0.5680288659075678,
+    "thermalFalloffC": 11.793805808114662,
+    "frostMemoryDays": 3.258966249326857,
+    "frostLight": 0.888947053544994,
+    "frostHard": 0.8923690839817968,
+    "triggerTailDays": 14.641156034207828,
+    "triggerTailMinWeight": 0.14370561743784732,
+    "moistureAntecedentWeight": 0.4342308506082626
+  },
+  "weekend_boost": 1.7732603078033047,
+  "abundance": {
+    "hrib-smrkovy": 0.816,
+    "hrib-dubovy": 0.172,
+    "kozak-brezovy": 0.379,
+    "kremenac-brezovy": 0.109,
+    "liska-obecna": 0.249,
+    "bedla-vysoka": 0.763,
+    "klouzek-slizky": 0.268,
+    "klouzek-zrnity": 0.147,
+    "kotrc-kadeřavy": 1,
+    "ryzec-smrkovy": 0.338,
+    "holubinka-nazelenala": 0.123,
+    "muchomurka-ruzovka": 0.529,
+    "kremenac-osikovy": 0.258,
+    "vaclavka-obecna": 0.285,
+    "ciruvka-fialova": 0.01,
+    "smrz-obecny": 0.151,
+    "penizovka-sametonoha": 0.009,
+    "hliva-ustricna": 0.144
+  },
+  "metrics": {
+    "baseline": {
+      "train": {
+        "which": -2.3175668887943788,
+        "when": -4.938911472783286,
+        "top1": 0.2388888888888889,
+        "top3": 0.5833333333333334,
+        "auc": 0.8230644679796795
+      },
+      "test": {
+        "which": -2.2353486581818864,
+        "when": -4.7777934344672826,
+        "top1": 0.29116465863453816,
+        "top3": 0.6395582329317269,
+        "auc": 0.8451153340360387
+      }
+    },
+    "fitted": {
+      "train": {
+        "which": -2.1915576438231676,
+        "when": -4.814212793765428,
+        "top1": 0.2644444444444444,
+        "top3": 0.5988888888888889,
+        "auc": 0.8235303666542739
+      },
+      "test": {
+        "which": -2.1493697639764284,
+        "when": -4.669512081513641,
+        "top1": 0.2761044176706827,
+        "top3": 0.6104417670682731,
+        "auc": 0.8461429794013429
+      }
+    }
+  }
+}

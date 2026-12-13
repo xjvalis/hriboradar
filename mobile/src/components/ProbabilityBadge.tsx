@@ -31,8 +31,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: ts(8),
     paddingVertical: ts(3),
     alignSelf: "flex-start",
+    // Fixed minimum width so a column of badges (16%, 26%, 43%) lines up
+    // and the content beside them keeps the same width on every card.
+    minWidth: ts(50),
+    alignItems: "center",
   },
-  badgeSm: { paddingHorizontal: ts(6), paddingVertical: ts(2) },
-  text: { ...type.headingSm, fontSize: ts(13) },
+  badgeSm: { paddingHorizontal: ts(6), paddingVertical: ts(2), minWidth: ts(42) },
+  text: { ...type.headingSm, fontSize: ts(13), fontVariant: ["tabular-nums"] },
   textSm: { fontSize: ts(11) },
 });

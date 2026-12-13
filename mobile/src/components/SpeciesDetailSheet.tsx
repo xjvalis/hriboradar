@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AlertTriangle, Bell, BellOff, Map, MapPin } from "lucide-react-native";
 import { palette, radius, space, ts, type } from "../theme";
 import { MushroomThumb } from "../photos";
@@ -8,6 +8,7 @@ import { useNotifications } from "../NotificationContext";
 import { useAppNavigation } from "../AppNavigationContext";
 import { useSubscription } from "../SubscriptionContext";
 import { usePaywall } from "../PaywallContext";
+import { PHOTO_CREDITS } from "../photoCredits";
 import { BottomSheet } from "./BottomSheet";
 
 export function SpeciesDetailSheet() {
@@ -21,6 +22,7 @@ export function SpeciesDetailSheet() {
   if (!info) return null;
 
   const fidelityTip = siteFidelityTip(info);
+  const photoCredit = PHOTO_CREDITS[info.id];
   const isWatched = watchedSpecies.includes(info.id);
 
   return (
@@ -121,6 +123,14 @@ export function SpeciesDetailSheet() {
 
         <Text style={styles.sectionLabel}>Jak sbírat</Text>
         <Text style={styles.bodyFaint}>{info.collecting_note}</Text>
+
+        {photoCredit && (
+          <Pressable onPress={() => Linking.openURL(photoCredit.source)} accessibilityRole="link" hitSlop={6}>
+            <Text style={styles.photoCredit}>
+              Foto: {photoCredit.author}, {photoCredit.license} (Wikimedia Commons)
+            </Text>
+          </Pressable>
+        )}
       </ScrollView>
     </BottomSheet>
   );
@@ -173,6 +183,7 @@ const styles = StyleSheet.create({
   sectionLabel: { ...type.label, color: palette.inkFaint, marginTop: space.lg, marginBottom: space.xs },
   body: { ...type.body, color: palette.ink },
   bodyFaint: { ...type.bodySmall, color: palette.inkSoft, marginTop: 3 },
+  photoCredit: { ...type.caption, color: palette.inkFaint, marginTop: space.lg },
   tipBox: {
     flexDirection: "row",
     gap: space.sm,

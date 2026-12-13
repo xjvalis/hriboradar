@@ -24,3 +24,6 @@ lib/data/forest-grid.bin.bak-*
 
 .vercel
 .env*
+
+# Raw GBIF and weather downloads for the fruiting model (re-downloadable).
+data-prep/fruiting-model/raw/

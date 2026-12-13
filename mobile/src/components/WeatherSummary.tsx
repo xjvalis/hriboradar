@@ -41,7 +41,9 @@ export function WeatherSummary({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-around", paddingVertical: space.base },
-  item: { alignItems: "center", gap: 4 },
+  // flex: 1 keeps the three columns equal even when one label is long
+  // ("Průměrná denní teplota" on Předpověď).
+  item: { flex: 1, alignItems: "center", gap: 4, paddingHorizontal: 4 },
   value: { ...type.headingSm, color: palette.ink },
-  label: { ...type.caption, color: palette.inkFaint },
+  label: { ...type.caption, color: palette.inkFaint, textAlign: "center" },
 });
