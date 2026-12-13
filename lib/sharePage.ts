@@ -8,6 +8,7 @@
  */
 
 const SITE = "https://hriboradar.app";
+const FB_APP_ID = "1145465031689512"; // public Meta app id, not a secret
 const APP_STORE = "https://apps.apple.com/app/id6805550756";
 
 function esc(s: string): string {
@@ -52,6 +53,7 @@ export function buildSharePage({ index, place }: { index: number; place: string 
 <link rel="icon" href="/app-icon.png" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Hřiboradar" />
+<meta property="fb:app_id" content="${FB_APP_ID}" />
 <meta property="og:locale" content="cs_CZ" />
 <meta property="og:title" content="${t}" />
 <meta property="og:description" content="${d}" />
