@@ -3,6 +3,10 @@
     {
       "source": "/api/map-pin",
       "destination": "/api/map?mode=pin"
+    },
+    {
+      "source": "/s",
+      "destination": "/api/map?mode=share"
     }
   ],
   "crons": [

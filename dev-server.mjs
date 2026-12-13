@@ -4,6 +4,7 @@
 // the repo is connected on vercel.com.
 import http from "node:http";
 import { URL } from "node:url";
+import { readFile } from "node:fs/promises";
 
 const mapHandler = (await import("./api/map.ts")).default;
 
@@ -86,6 +87,25 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
+
+  // Vercel serves public/ and the vercel.json rewrite /s -> /api/map?mode=share;
+  // mirror just enough of that locally to preview shared-link pages.
+  const card = url.pathname.match(/^\/share\/(\d{1,3}|default)\.png$/);
+  if (card) {
+    try {
+      const png = await readFile(new URL(`./public/share/${card[1]}.png`, import.meta.url));
+      res.writeHead(200, { "Content-Type": "image/png" });
+      res.end(png);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
+    return;
+  }
+  if (url.pathname === "/s") {
+    url.pathname = "/api/map";
+    url.searchParams.set("mode", "share");
+  }
 
   const handler = routes[url.pathname];
   if (!handler) {

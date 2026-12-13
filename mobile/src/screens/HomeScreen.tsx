@@ -183,10 +183,13 @@ export default function HomeScreen() {
             <Pressable
               onPress={() => {
                 track("share_tapped", { index: indexValue });
-                // Plain text + the site link: the site is what the ad/store
-                // links hang off, and a text share works in every messenger.
+                // Text + a link to hriboradar.app/s, whose page carries the
+                // preview card for this index (og:image), so messengers show
+                // the number as a picture. The place is the label, never
+                // coordinates.
+                const link = `https://hriboradar.app/s?i=${indexValue}&p=${encodeURIComponent(location.label)}`;
                 void Share.share({
-                  message: `Houbový index, ${location.label}: ${indexValue}/100 (${scoreLabel(indexValue, !data.terrain.hasForestNearby).toLowerCase()}). Zkontroluj si i své místo v Hřiboradaru: https://hriboradar.app`,
+                  message: `Houbový index, ${location.label}: ${indexValue}/100 (${scoreLabel(indexValue, !data.terrain.hasForestNearby).toLowerCase()}). Zkontroluj si i své místo v Hřiboradaru: ${link}`,
                 });
               }}
               style={styles.shareBtn}

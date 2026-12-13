@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { computeGrid } from "../lib/grid";
 import { buildGridMapHtml, buildPinPickerHtml } from "../lib/leafletHtml";
 import { parseLatLon } from "../lib/validate";
+import { buildSharePage, parseShareQuery } from "../lib/sharePage";
 import { withSentry } from "../lib/sentry";
 
 /**
@@ -27,6 +28,21 @@ import { withSentry } from "../lib/sentry";
  * and drops it into an iframe instead, see MapScreen.web.tsx).
  */
 async function handler(req: VercelRequest, res: VercelResponse) {
+  // GET /s?i=<0-100>&p=<place> (rewritten to /api/map?mode=share, see
+  // vercel.json): the link-preview page for a shared houbový index. Same
+  // function-cap reasoning as mode=pin.
+  if (req.query.mode === "share") {
+    const parsed = parseShareQuery({ i: req.query.i, p: req.query.p });
+    if (!parsed) {
+      res.status(400).json({ error: "Neplatný index." });
+      return;
+    }
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
+    res.status(200).end(buildSharePage(parsed));
+    return;
+  }
+
   if (req.query.mode === "pin") {
     const parsed = parseLatLon(req.query);
     if (!parsed) {
