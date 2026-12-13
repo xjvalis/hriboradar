@@ -186,7 +186,7 @@ export default function HomeScreen() {
                 // Plain text + the site link: the site is what the ad/store
                 // links hang off, and a text share works in every messenger.
                 void Share.share({
-                  message: `Houbový index pro ${location.label}: ${indexValue}/100 (${scoreLabel(indexValue, !data.terrain.hasForestNearby).toLowerCase()}). Zkontroluj si i své místo v Hřiboradaru: https://hriboradar.app`,
+                  message: `Houbový index, ${location.label}: ${indexValue}/100 (${scoreLabel(indexValue, !data.terrain.hasForestNearby).toLowerCase()}). Zkontroluj si i své místo v Hřiboradaru: https://hriboradar.app`,
                 });
               }}
               style={styles.shareBtn}
